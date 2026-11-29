@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AudioExtract Studio — Estrattore Audio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'sans-serif'],
+            mono: ['JetBrains Mono', 'SF Mono', 'monospace'],
+          },
+          colors: {
+            void: '#000000',
+            obsidian: '#050505',
+            appleGray: '#8E8E93',
+          },
+          animation: {
+            'pulse-slow': 'pulse 7s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Sfondo nero puro Apple-inspired con bagliori radiali sottilissimi */
+    body {
+      background-color: #000000;
+      background-image: 
+        radial-gradient(circle at 50% -12%, rgba(255, 255, 255, 0.055), transparent 58%),
+        radial-gradient(circle at 85% 35%, rgba(255, 255, 255, 0.025), transparent 45%);
+      color: #F5F5F7;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    .glass-panel {
+      background: rgba(14, 14, 16, 0.72);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .glass-subpanel {
+      background: rgba(255, 255, 255, 0.025);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .segmented-btn-active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    /* Custom Scrollbar minimal */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .progress-shimmer::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+      animation: shimmer 1.8s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen relative selection:bg-white/20 selection:text-white">
+
+  <!-- Ambient Monochrome Radial Glows -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+    <div class="absolute -top-48 left-1/2 -translate-x-1/2 w-[42rem] h-[22rem] bg-white/[0.035] rounded-full blur-[130px] animate-pulse-slow"></div>
+    <div class="absolute bottom-[-12rem] right-[-6rem] w-96 h-96 bg-zinc-400/[0.025] rounded-full blur-[120px]"></div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main Container -->
+  <div class="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+    
+    <!-- Minimal Apple / mrcristian Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-5 mb-10">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] mb-3.5">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+          </span>
+          <span class="text-[11px] font-medium tracking-wide text-zinc-300">Audio Engine • Pronto</span>
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-white leading-tight">
+          AudioExtract<span class="text-[#8E8E93] font-normal">.studio</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-[#8E8E93] mt-1 tracking-[-0.01em]">
+          Estrazione audio minimalista, anteprima metadati e generatore CLI locale.
+        </p>
+      </div>
+
+      <!-- Segmented Mode Switcher -->
+      <div class="flex items-center self-start sm:self-end bg-white/[0.03] p-1 rounded-2xl border border-white/[0.08]">
+        <button id="modeDemoBtn" onclick="setAppMode('demo')" class="px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all duration-200 segmented-btn-active flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>Demo Browser</span>
+        </button>
+        <button id="modeCliBtn" onclick="setAppMode('cli')" class="px-3.5 py-1.5 rounded-xl text-xs font-medium text-[#8E8E93] hover:text-white transition-all duration-200 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>Motore Locale CLI</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Input & Configuration Card -->
+    <main class="glass-panel rounded-3xl p-6 sm:p-8 mb-7 transition-all">
+      
+      <!-- URL Input Section -->
+      <div class="mb-7">
+        <div class="flex items-center justify-between mb-2.5">
+          <label for="urlInput" class="text-[11px] font-medium uppercase tracking-[0.08em] text-[#8E8E93]">Sorgente YouTube</label>
+          <button onclick="loadSampleUrl()" class="text-xs text-zinc-300 hover:text-white transition-colors flex items-center gap-1">
+            <span>Link di esempio</span>
+            <svg class="w-3.5 h-3.5 text-[#8E8E93]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#8E8E93]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+            </div>
+            <input 
+              type="text" 
+              id="urlInput" 
+              placeholder="https://www.youtube.com/watch?v=..." 
+              class="w-full bg-black/60 border border-white/[0.09] focus:border-white/30 focus:ring-2 focus:ring-white/10 rounded-2xl pl-10 pr-20 py-3.5 text-sm text-white placeholder-zinc-600 outline-none transition-all"
+              oninput="handleUrlInputChange()"
+              onkeydown="if(event.key === 'Enter') analyzeVideo()"
+            />
+            <button 
+              onclick="pasteFromClipboard()" 
+              title="Incolla dagli appunti"
+              class="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-zinc-200 transition-colors border border-white/[0.06]"
+            >
+              Incolla
+            </button>
+          </div>
+
+          <button 
+            id="analyzeBtn"
+            onclick="analyzeVideo()" 
+            class="px-6 py-3.5 rounded-2xl bg-white text-black hover:bg-zinc-200 active:scale-[0.99] font-semibold text-sm tracking-[-0.01em] transition-all flex items-center justify-center gap-2 shadow-lg shadow-white/[0.06] shrink-0"
+          >
+            <svg id="analyzeIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <span id="analyzeBtnText">Analizza</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Format & Bitrate Segmented Controls -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-7">
+        <!-- Output Format -->
+        <div class="glass-subpanel rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-medium text-[#8E8E93]">Formato</span>
+            <span id="formatBadge" class="text-[11px] font-mono text-zinc-300 bg-white/[0.05] px-2.5 py-0.5 rounded-lg border border-white/[0.07]">Compresso • Universale</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 bg-black/70 p-1 rounded-xl border border-white/[0.06]">
+            <button type="button" data-format="mp3" onclick="selectFormat('mp3')" class="format-btn py-2 rounded-lg text-xs font-semibold transition-all segmented-btn-active">
+              MP3
+            </button>
+            <button type="button" data-format="m4a" onclick="selectFormat('m4a')" class="format-btn py-2 rounded-lg text-xs font-semibold text-[#8E8E93] hover:text-white transition-all">
+              M4A
+            </button>
+            <button type="button" data-format="wav" onclick="selectFormat('wav')" class="format-btn py-2 rounded-lg text-xs font-semibold text-[#8E8E93] hover:text-white transition-all">
+              WAV
+            </button>
+          </div>
+        </div>
+
+        <!-- Audio Bitrate -->
+        <div class="glass-subpanel rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-medium text-[#8E8E93]">Bitrate</span>
+            <span id="bitrateEstSize" class="text-[11px] font-mono text-zinc-300">~2.4 MB / min</span>
+          </div>
+          <div id="bitrateGroup" class="grid grid-cols-4 gap-1 bg-black/70 p-1 rounded-xl border border-white/[0.06]">
+            <button type="button" data-bitrate="128" onclick="selectBitrate(128)" class="bitrate-btn py-2 rounded-lg text-xs font-medium text-[#8E8E93] hover:text-white transition-all">
+              128k
+            </button>
+            <button type="button" data-bitrate="192" onclick="selectBitrate(192)" class="bitrate-btn py-2 rounded-lg text-xs font-medium text-[#8E8E93] hover:text-white transition-all">
+              192k
+            </button>
+            <button type="button" data-bitrate="256" onclick="selectBitrate(256)" class="bitrate-btn py-2 rounded-lg text-xs font-medium text-[#8E8E93] hover:text-white transition-all">
+              256k
+            </button>
+            <button type="button" data-bitrate="320" onclick="selectBitrate(320)" class="bitrate-btn py-2 rounded-lg text-xs font-medium transition-all segmented-btn-active">
+              320k
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Video Metadata Preview Card (Hidden until analyzed) -->
+      <div id="metadataCard" class="hidden mb-7 glass-subpanel rounded-2xl p-4 sm:p-5 border border-white/[0.1] transition-all">
+        <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+          <!-- Thumbnail with fallback -->
+          <div class="relative w-full sm:w-44 aspect-video rounded-xl overflow-hidden bg-zinc-950 shrink-0 border border-white/[0.08]">
+            <img 
+              id="videoThumb" 
+              src="https://placehold.co/640x360/0a0a0c/8e8e93?text=Anteprima+Video" 
+              onerror="this.onerror=null;this.src='https://placehold.co/640x360/0a0a0c/8e8e93?text=Anteprima+Audio';"
+              alt="Anteprima video" 
+              class="w-full h-full object-cover"
+            />
+            <span id="videoDurationBadge" class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/85 backdrop-blur-md text-[11px] font-mono font-medium text-white border border-white/10">
+              03:45
+            </span>
+          </div>
+
+          <!-- Metadata Details -->
+          <div class="flex-1 min-w-0 w-full">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Rilevato
+              </span>
+              <span id="videoIdTag" class="text-[11px] font-mono text-[#8E8E93]">ID: ---</span>
+            </div>
+            <h2 id="videoTitle" class="text-base font-semibold tracking-[-0.015em] text-white truncate mb-0.5">Titolo del video</h2>
+            <p id="videoAuthor" class="text-xs text-[#8E8E93] mb-3.5">Canale YouTube</p>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button 
+                onclick="enqueueConversion()" 
+                class="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 active:scale-[0.99] text-black text-xs font-semibold transition-all flex items-center gap-1.5 shadow-md"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Estrai (<span id="ctaFormatLabel">MP3 320k</span>)</span>
+              </button>
+
+              <button 
+                onclick="copyCliCommand()" 
+                class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-200 text-xs font-medium transition-all border border-white/[0.08] flex items-center gap-1.5"
+              >
+                <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <span>Copia comando CLI</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Motore Locale CLI Section -->
+      <div id="cliSection" class="glass-subpanel rounded-2xl p-4 sm:p-5 border border-white/[0.07] transition-all">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <h3 class="text-xs font-semibold tracking-[-0.01em] text-white">Motore Locale CLI (yt-dlp + FFmpeg)</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleCliEngine()" id="cliEngineToggle" class="text-[11px] font-mono text-[#8E8E93] hover:text-white bg-white/[0.04] px-2.5 py-1 rounded-lg border border-white/[0.07] transition-colors">
+              Motore: yt-dlp
+            </button>
+            <button onclick="copyCliCommand()" class="text-xs font-medium text-white hover:bg-white/[0.14] flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.08] border border-white/[0.1] transition-colors">
+              <svg class="w-3.5 h-3.5 text-zinc-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span>Copia</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="relative bg-black/80 rounded-xl p-3.5 border border-white/[0.06] overflow-x-auto">
+          <code id="cliCommandOutput" class="font-mono text-xs text-zinc-200 whitespace-nowrap select-all">
+            yt-dlp -x --audio-format mp3 --audio-quality 320K --embed-thumbnail --add-metadata "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+          </code>
+        </div>
+
+        <p class="mt-3 text-[11px] text-[#8E8E93] leading-relaxed flex items-start gap-2">
+          <svg class="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>
+            L'estrazione diretta dai flussi YouTube richiede un backend locale (<strong class="text-zinc-200 font-medium">yt-dlp + FFmpeg</strong>) per via delle policy CORS del browser. In <strong class="text-zinc-200 font-medium">Demo Browser</strong> puoi comunque testare l'intera pipeline scaricando una traccia audio sintetizzata con il titolo del video.
+          </span>
+        </p>
+      </div>
+    </main>
+
+    <!-- Interactive Processing Pipeline Queue -->
+    <section class="glass-panel rounded-3xl p-6 sm:p-8 mb-7">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-sm font-semibold tracking-[-0.01em] text-white">Pipeline di elaborazione</h2>
+          <span id="queueCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-white/[0.06] text-zinc-300 border border-white/[0.06]">0</span>
+        </div>
+        <button id="clearQueueBtn" onclick="clearCompletedQueue()" class="hidden text-xs text-[#8E8E93] hover:text-white transition-colors">
+          Pulisci completati
+        </button>
+      </div>
+
+      <div id="queueList" class="space-y-3">
+        <!-- Empty State -->
+        <div id="queueEmptyState" class="text-center py-9 px-4 rounded-2xl border border-dashed border-white/[0.08] bg-black/40">
+          <p class="text-xs sm:text-sm text-zinc-300 mb-1">Nessun processo attivo</p>
+          <p class="text-xs text-[#8E8E93]">Analizza un link YouTube e avvia l'estrazione per seguire gli step tecnici in tempo reale.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Processed Files History -->
+    <section class="glass-panel rounded-3xl p-6 sm:p-8">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-sm font-semibold tracking-[-0.01em] text-white">Cronologia locale</h2>
+          <span id="historyCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-white/[0.06] text-zinc-300 border border-white/[0.06]">0</span>
+        </div>
+        <button id="clearHistoryBtn" onclick="clearHistory()" class="hidden text-xs text-[#8E8E93] hover:text-white transition-colors">
+          Svuota cronologia
+        </button>
+      </div>
+
+      <div id="historyList" class="space-y-2.5">
+        <div id="historyEmptyState" class="text-center py-7 px-4 rounded-2xl bg-black/40 border border-white/[0.05]">
+          <p class="text-xs text-[#8E8E93]">Le tracce elaborate vengono salvate localmente nel browser per un accesso rapido.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Minimal Footer -->
+    <footer class="mt-10 text-center text-[11px] text-[#8E8E93] tracking-wide">
+      <p>AudioExtract.studio • Utilizzare esclusivamente per contenuti privi di copyright, propri o autorizzati.</p>
+    </footer>
+
+  </div>
+
+  <!-- Hidden textarea for safe clipboard fallback -->
+  <textarea id="clipboardHelper" class="sr-only" aria-hidden="true"></textarea>
+
+  <script>
+    // =========================================================================
+    // STATO DELL'APPLICAZIONE
+    // =========================================================================
+    const state = {
+      appMode: 'demo',          // 'demo' | 'cli'
+      cliEngine: 'yt-dlp',      // 'yt-dlp' | 'ffmpeg'
+      format: 'mp3',            // 'mp3' | 'm4a' | 'wav'
+      bitrate: 320,             // 128 | 192 | 256 | 320
+      currentVideo: null,       // Metadati video corrente
+      queue: [],                // Coda attiva
+      history: []               // Cronologia elaborazioni completate
+    };
+
+    // Database esempi per fallback rapido / demo
+    const SAMPLE_VIDEOS = [
+      {
+        id: 'jfKfPfyJRdk',
+        url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+        title: 'lofi hip hop radio 📚 beats to relax/study to',
+        author: 'Lofi Girl',
+        duration: '04:12',
+        thumbnail: 'https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg'
+      },
+      {
+        id: 'aqz-KE-bpKQ',
+        url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+        title: 'Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film',
+        author: 'Blender',
+        duration: '10:34',
+        thumbnail: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg'
+      },
+      {
+        id: 'LXb3EKWsInQ',
+        url: 'https://www.youtube.com/watch?v=LXb3EKWsInQ',
+        title: 'COSTA RICA IN 4K 60fps HDR (Ultra HD)',
+        author: 'Jacob + Katie Schwarz',
+        duration: '05:14',
+        thumbnail: 'https://i.ytimg.com/vi/LXb3EKWsInQ/hqdefault.jpg'
+      }
+    ];
+
+    // =========================================================================
+    // INIZIALIZZAZIONE
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadHistoryFromStorage();
+      updateCliPreview();
+      renderHistory();
+    });
+
+    // =========================================================================
+    // NOTIFICHE TOAST (NO ALERT)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        info: 'border-white/15 bg-zinc-900/95 text-zinc-100',
+        success: 'border-emerald-500/30 bg-zinc-900/95 text-emerald-300',
+        warning: 'border-amber-500/30 bg-zinc-900/95 text-amber-300',
+        error: 'border-rose-500/30 bg-zinc-900/95 text-rose-300'
+      };
+
+      const icons = {
+        info: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />',
+        success: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />',
+        warning: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />',
+        error: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border backdrop-blur-xl shadow-2xl text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">${icons[type] || icons.info}</svg>
+        <span class="flex-1">${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    // =========================================================================
+    // GESTIONE MODALITÀ & CONTROLLI FORMATO/BITRATE
+    // =========================================================================
+    function setAppMode(mode) {
+      state.appMode = mode;
+      const demoBtn = document.getElementById('modeDemoBtn');
+      const cliBtn = document.getElementById('modeCliBtn');
+      const cliSection = document.getElementById('cliSection');
+
+      if (mode === 'demo') {
+        demoBtn.classList.add('segmented-btn-active');
+        demoBtn.classList.remove('text-[#8E8E93]');
+        cliBtn.classList.remove('segmented-btn-active');
+        cliBtn.classList.add('text-[#8E8E93]');
+        cliSection.classList.remove('border-white/25', 'bg-white/[0.04]');
+      } else {
+        cliBtn.classList.add('segmented-btn-active');
+        cliBtn.classList.remove('text-[#8E8E93]');
+        demoBtn.classList.remove('segmented-btn-active');
+        demoBtn.classList.add('text-[#8E8E93]');
+        cliSection.classList.add('border-white/25', 'bg-white/[0.04]');
+        cliSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function selectFormat(format) {
+      state.format = format;
+      document.querySelectorAll('.format-btn').forEach(btn => {
+        if (btn.dataset.format === format) {
+          btn.classList.add('segmented-btn-active');
+          btn.classList.remove('text-[#8E8E93]');
+        } else {
+          btn.classList.remove('segmented-btn-active');
+          btn.classList.add('text-[#8E8E93]');
+        }
+      });
+
+      const badge = document.getElementById('formatBadge');
+      const bitrateGroup = document.getElementById('bitrateGroup');
+
+      if (format === 'mp3') {
+        badge.textContent = 'Compresso • Universale';
+        bitrateGroup.classList.remove('opacity-40', 'pointer-events-none');
+      } else if (format === 'm4a') {
+        badge.textContent = 'AAC • Alta efficienza';
+        bitrateGroup.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        badge.textContent = 'PCM 16-bit • Lossless';
+        bitrateGroup.classList.add('opacity-40', 'pointer-events-none');
+      }
+
+      updateBitrateEstimate();
+      updateCtaLabel();
+      updateCliPreview();
+    }
+
+    function selectBitrate(bitrate) {
+      state.bitrate = bitrate;
+      document.querySelectorAll('.bitrate-btn').forEach(btn => {
+        if (Number(btn.dataset.bitrate) === bitrate) {
+          btn.classList.add('segmented-btn-active');
+          btn.classList.remove('text-[#8E8E93]');
+        } else {
+          btn.classList.remove('segmented-btn-active');
+          btn.classList.add('text-[#8E8E93]');
+        }
+      });
+
+      updateBitrateEstimate();
+      updateCtaLabel();
+      updateCliPreview();
+    }
+
+    function updateBitrateEstimate() {
+      const estEl = document.getElementById('bitrateEstSize');
+      if (state.format === 'wav') {
+        estEl.textContent = '~10.1 MB / min';
+      } else {
+        const mbPerMin = ((state.bitrate * 60) / 8 / 1024).toFixed(1);
+        estEl.textContent = `~${mbPerMin} MB / min`;
+      }
+    }
+
+    function updateCtaLabel() {
+      const label = document.getElementById('ctaFormatLabel');
+      if (!label) return;
+      if (state.format === 'wav') {
+        label.textContent = 'WAV Lossless';
+      } else {
+        label.textContent = `${state.format.toUpperCase()} ${state.bitrate}k`;
+      }
+    }
+
+    // =========================================================================
+    // PARSING URL & ANALISI METADATI YOUTUBE (OEMBED + FALLBACK)
+    // =========================================================================
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const trimmed = url.trim();
+      const patterns = [
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/|youtube\.com\/shorts\/|music\.youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/,
+        /^([a-zA-Z0-9_-]{11})$/
+      ];
+      for (const pattern of patterns) {
+        const match = trimmed.match(pattern);
+        if (match && match[1]) return match[1];
+      }
+      return null;
+    }
+
+    function handleUrlInputChange() {
+      updateCliPreview();
+    }
+
+    function loadSampleUrl() {
+      const sample = SAMPLE_VIDEOS[Math.floor(Math.random() * SAMPLE_VIDEOS.length)];
+      document.getElementById('urlInput').value = sample.url;
+      updateCliPreview();
+      analyzeVideo();
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          if (text) {
+            document.getElementById('urlInput').value = text.trim();
+            updateCliPreview();
+            analyzeVideo();
+            return;
+          }
+        }
+        showToast('Usa Ctrl+V / Cmd+V nella casella di testo per incollare.', 'info');
+      } catch (err) {
+        showToast('Permesso appunti non disponibile: incolla manualmente con Ctrl+V.', 'info');
+      }
+    }
+
+    async function analyzeVideo() {
+      const inputEl = document.getElementById('urlInput');
+      const rawUrl = inputEl.value.trim();
+      const videoId = extractYouTubeId(rawUrl);
+
+      if (!videoId) {
+        showToast('Inserisci un link di YouTube valido (es. youtube.com/watch?v=... o youtu.be/...).', 'error');
+        inputEl.focus();
+        return;
+      }
+
+      const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
+      const analyzeBtn = document.getElementById('analyzeBtn');
+      const analyzeBtnText = document.getElementById('analyzeBtnText');
+
+      analyzeBtn.disabled = true;
+      analyzeBtnText.textContent = 'Analisi...';
+
+      let metadata = null;
+
+      try {
+        // Endpoint pubblico oEmbed di YouTube (supporta CORS per metadati pubblici)
+        const oembedEndpoint = `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`;
+        const response = await fetch(oembedEndpoint);
+        if (response.ok) {
+          const data = await response.json();
+          metadata = {
+            id: videoId,
+            url: canonicalUrl,
+            title: data.title || `Traccia Audio (${videoId})`,
+            author: data.author_name || 'Canale YouTube',
+            duration: estimateDurationFromId(videoId),
+            thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+          };
+        }
+      } catch (error) {
+        // Fallback silenzioso se offline o bloccato
+      }
+
+      if (!metadata) {
+        const known = SAMPLE_VIDEOS.find(v => v.id === videoId);
+        metadata = known || {
+          id: videoId,
+          url: canonicalUrl,
+          title: `Contenuto Audio YouTube [${videoId}]`,
+          author: 'YouTube Creator',
+          duration: estimateDurationFromId(videoId),
+          thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+        };
+      }
+
+      state.currentVideo = metadata;
+      renderMetadataCard(metadata);
+      updateCliPreview();
+
+      analyzeBtn.disabled = false;
+      analyzeBtnText.textContent = 'Analizza';
+      showToast('Metadati del video acquisiti correttamente.', 'success');
+    }
+
+    function estimateDurationFromId(id) {
+      // Genera una durata deterministica realistica se oEmbed non fornisce i secondi
+      const hash = id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      const mins = (hash % 6) + 2;
+      const secs = (hash * 7) % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function renderMetadataCard(meta) {
+      const card = document.getElementById('metadataCard');
+      document.getElementById('videoThumb').src = meta.thumbnail;
+      document.getElementById('videoDurationBadge').textContent = meta.duration;
+      document.getElementById('videoIdTag').textContent = `ID: ${meta.id}`;
+      document.getElementById('videoTitle').textContent = meta.title;
+      document.getElementById('videoAuthor').textContent = meta.author;
+      updateCtaLabel();
+      card.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // GENERATORE COMANDO CLI (yt-dlp & FFmpeg)
+    // =========================================================================
+    function buildCliCommand(customUrl = null, customFormat = null, customBitrate = null) {
+      const rawUrl = customUrl || document.getElementById('urlInput').value.trim();
+      const videoId = extractYouTubeId(rawUrl);
+      const targetUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : 'https://www.youtube.com/watch?v=INSERISCI_ID';
+      const fmt = customFormat || state.format;
+      const br = customBitrate || state.bitrate;
+
+      if (state.cliEngine === 'yt-dlp') {
+        if (fmt === 'wav') {
+          return `yt-dlp -x --audio-format wav --add-metadata -o "%(title)s.%(ext)s" "${targetUrl}"`;
+        }
+        return `yt-dlp -x --audio-format ${fmt} --audio-quality ${br}K --embed-thumbnail --add-metadata -o "%(title)s.%(ext)s" "${targetUrl}"`;
+      } else {
+        // Comando FFmpeg per transcodifica locale di uno stream scaricato
+        if (fmt === 'wav') {
+          return `ffmpeg -i input_stream.webm -vn -acodec pcm_s16le -ar 44100 -ac 2 "output_audio.wav"`;
+        } else if (fmt === 'm4a') {
+          return `ffmpeg -i input_stream.webm -vn -c:a aac -b:a ${br}k "output_audio.m4a"`;
+        }
+        return `ffmpeg -i input_stream.webm -vn -c:a libmp3lame -b:a ${br}k "output_audio.mp3"`;
+      }
+    }
+
+    function updateCliPreview() {
+      const cmdEl = document.getElementById('cliCommandOutput');
+      if (cmdEl) {
+        cmdEl.textContent = buildCliCommand();
+      }
+    }
+
+    function toggleCliEngine() {
+      state.cliEngine = state.cliEngine === 'yt-dlp' ? 'ffmpeg' : 'yt-dlp';
+      document.getElementById('cliEngineToggle').textContent = `Motore: ${state.cliEngine}`;
+      updateCliPreview();
+    }
+
+    function copyCliCommand(customCommand = null) {
+      const textToCopy = customCommand || buildCliCommand();
+      copyTextSafely(textToCopy);
+      showToast('Comando copiato negli appunti! Incollalo nel terminale.', 'success');
+    }
+
+    function copyTextSafely(text) {
+      const helper = document.getElementById('clipboardHelper');
+      helper.value = text;
+      helper.select();
+      helper.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+      } catch (e) {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+      }
+    }
+
+    // =========================================================================
+    // CODA DI CONVERSIONE INTERATTIVA & SINTESI AUDIO DEMO REALE (WEB AUDIO API)
+    // =========================================================================
+    function enqueueConversion() {
+      if (!state.currentVideo) {
+        showToast('Analizza prima un link di YouTube.', 'warning');
+        return;
+      }
+
+      const jobId = 'job_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const job = {
+        id: jobId,
+        videoId: state.currentVideo.id,
+        url: state.currentVideo.url,
+        title: state.currentVideo.title,
+        author: state.currentVideo.author,
+        thumbnail: state.currentVideo.thumbnail,
+        duration: state.currentVideo.duration,
+        format: state.format,
+        bitrate: state.format === 'wav' ? 'Lossless' : `${state.bitrate} kbps`,
+        rawBitrate: state.bitrate,
+        progress: 0,
+        stepIndex: 0,
+        status: 'processing', // 'processing' | 'completed'
+        statusLabel: 'Recupero metadati...',
+        cliCommand: buildCliCommand(state.currentVideo.url, state.format, state.bitrate),
+        createdAt: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      state.queue.unshift(job);
+      renderQueue();
+      runDemoConversionPipeline(job);
+      showToast(`"${job.title.slice(0, 32)}..." aggiunto alla pipeline.`, 'info');
+    }
+
+    function runDemoConversionPipeline(job) {
+      const stages = [
+        { max: 25, index: 0, label: 'Recupero metadati' },
+        { max: 58, index: 1, label: 'Demuxing stream' },
+        { max: 94, index: 2, label: `Codifica ${job.format.toUpperCase()}` },
+        { max: 100, index: 3, label: 'Pronto' }
+      ];
+
+      const interval = setInterval(() => {
+        const currentJob = state.queue.find(j => j.id === job.id);
+        if (!currentJob) {
+          clearInterval(interval);
+          return;
+        }
+
+        const step = Math.floor(Math.random() * 9) + 5;
+        currentJob.progress = Math.min(100, currentJob.progress + step);
+
+        const stage = stages.find(s => currentJob.progress <= s.max) || stages[stages.length - 1];
+        currentJob.stepIndex = stage.index;
+        currentJob.statusLabel = stage.label;
+
+        if (currentJob.progress >= 100) {
+          clearInterval(interval);
+          currentJob.status = 'completed';
+          currentJob.stepIndex = 3;
+          currentJob.statusLabel = 'Pronto';
+
+          // Aggiungi alla cronologia
+          state.history.unshift({
+            ...currentJob,
+            completedAt: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+          });
+          saveHistoryToStorage();
+          renderHistory();
+          showToast(`Estrazione completata: ${currentJob.title.slice(0, 28)}...`, 'success');
+        }
+
+        renderQueue();
+      }, 260);
+    }
+
+    function renderQueue() {
+      const listEl = document.getElementById('queueList');
+      const emptyEl = document.getElementById('queueEmptyState');
+      const countBadge = document.getElementById('queueCountBadge');
+      const clearBtn = document.getElementById('clearQueueBtn');
+
+      countBadge.textContent = state.queue.length;
+      const hasCompleted = state.queue.some(j => j.status === 'completed');
+      clearBtn.classList.toggle('hidden', !hasCompleted);
+
+      if (state.queue.length === 0) {
+        listEl.innerHTML = '';
+        listEl.appendChild(emptyEl);
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      const pipelineSteps = ['Metadati', 'Demuxing', 'Codifica', 'Pronto'];
+
+      listEl.innerHTML = state.queue.map(job => {
+        const isDone = job.status === 'completed';
+
+        const stepsHtml = pipelineSteps.map((stepName, idx) => {
+          const completedStep = isDone || idx < job.stepIndex;
+          const activeStep = !isDone && idx === job.stepIndex;
+          return `
+            <div class="flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full ${completedStep ? 'bg-emerald-400' : activeStep ? 'bg-white animate-pulse' : 'bg-zinc-700'}"></span>
+              <span class="text-[10px] font-medium ${completedStep ? 'text-zinc-200' : activeStep ? 'text-white' : 'text-zinc-600'}">${stepName}</span>
+            </div>
+          `;
+        }).join('<span class="text-zinc-700 text-[10px]">→</span>');
+
+        return `
+          <div class="glass-subpanel rounded-2xl p-4 border ${isDone ? 'border-emerald-500/25' : 'border-white/[0.08]'} transition-all">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <img src="${job.thumbnail}" onerror="this.onerror=null;this.src='https://placehold.co/120x68/0a0a0c/8e8e93?text=Audio';" alt="" class="w-14 h-9 rounded-lg object-cover shrink-0 border border-white/[0.08]" />
+                <div class="min-w-0">
+                  <p class="text-xs sm:text-sm font-medium text-white truncate">${escapeHtml(job.title)}</p>
+                  <div class="flex items-center gap-2 text-[11px] text-[#8E8E93] mt-0.5">
+                    <span class="uppercase font-mono text-zinc-200">${job.format}</span>
+                    <span>•</span>
+                    <span>${job.bitrate}</span>
+                    <span>•</span>
+                    <span class="${isDone ? 'text-emerald-400 font-medium' : 'text-zinc-300'}">${escapeHtml(job.statusLabel)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                ${isDone ? `
+                  <button onclick="downloadDemoAudioFile('${job.id}')" class="px-3.5 py-1.5 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-xs transition-all flex items-center gap-1.5 shadow-md">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Scarica Demo</span>
+                  </button>
+                ` : `
+                  <span class="text-xs font-mono text-zinc-300">${job.progress}%</span>
+                `}
+                <button onclick="removeFromQueue('${job.id}')" title="Rimuovi" class="p-1.5 rounded-lg text-[#8E8E93] hover:text-white hover:bg-white/[0.06] transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Technical Pipeline Stepper -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
+              ${stepsHtml}
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="w-full h-1 bg-black/80 rounded-full overflow-hidden border border-white/[0.05]">
+              <div 
+                class="h-full rounded-full transition-all duration-300 relative ${isDone ? 'bg-emerald-400' : 'bg-white progress-shimmer'}" 
+                style="width: ${job.progress}%"
+              ></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function removeFromQueue(jobId) {
+      state.queue = state.queue.filter(j => j.id !== jobId);
+      renderQueue();
+    }
+
+    function clearCompletedQueue() {
+      state.queue = state.queue.filter(j => j.status !== 'completed');
+      renderQueue();
+    }
+
+    // =========================================================================
+    // CRONOLOGIA FILE ELABORATI
+    // =========================================================================
+    function renderHistory() {
+      const listEl = document.getElementById('historyList');
+      const emptyEl = document.getElementById('historyEmptyState');
+      const countBadge = document.getElementById('historyCountBadge');
+      const clearBtn = document.getElementById('clearHistoryBtn');
+
+      countBadge.textContent = state.history.length;
+      clearBtn.classList.toggle('hidden', state.history.length === 0);
+
+      if (state.history.length === 0) {
+        listEl.innerHTML = '';
+        listEl.appendChild(emptyEl);
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      listEl.innerHTML = state.history.map((item, idx) => `
+        <div class="glass-subpanel rounded-2xl p-3.5 border border-white/[0.06] hover:border-white/[0.14] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center shrink-0 text-white font-mono text-[11px] font-semibold uppercase">
+              ${item.format}
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-medium text-white truncate">${escapeHtml(item.title)}</p>
+              <p class="text-[11px] text-[#8E8E93]">${item.bitrate} • ${item.completedAt || item.createdAt}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+            <button onclick="copyHistoryCli(${idx})" class="px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 text-[11px] font-medium border border-white/[0.06] transition-colors">
+              Copia CLI
+            </button>
+            <button onclick="downloadDemoAudioByHistory(${idx})" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white text-[11px] font-medium border border-white/[0.1] transition-colors flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-zinc-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>File Demo</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function copyHistoryCli(index) {
+      const item = state.history[index];
+      if (!item) return;
+      copyCliCommand(item.cliCommand);
+    }
+
+    function clearHistory() {
+      state.history = [];
+      saveHistoryToStorage();
+      renderHistory();
+      showToast('Cronologia cancellata.', 'info');
+    }
+
+    function saveHistoryToStorage() {
+      try {
+        localStorage.setItem('audioextract_history_v1', JSON.stringify(state.history.slice(0, 20)));
+      } catch (e) {}
+    }
+
+    function loadHistoryFromStorage() {
+      try {
+        const raw = localStorage.getItem('audioextract_history_v1');
+        if (raw) {
+          state.history = JSON.parse(raw);
+        }
+      } catch (e) {
+        state.history = [];
+      }
+    }
+
+    // =========================================================================
+    // GENERATORE FILE AUDIO SINTETIZZATO PER LA MODALITÀ DEMO (WAV PCM REALE)
+    // =========================================================================
+    function downloadDemoAudioFile(jobId) {
+      const job = state.queue.find(j => j.id === jobId);
+      if (!job) return;
+      triggerSynthesizedAudioDownload(job);
+    }
+
+    function downloadDemoAudioByHistory(index) {
+      const item = state.history[index];
+      if (!item) return;
+      triggerSynthesizedAudioDownload(item);
+    }
+
+    function triggerSynthesizedAudioDownload(meta) {
+      // Genera una breve sequenza armonica PCM WAV pulita per dimostrazione reale di download
+      const sampleRate = 44100;
+      const durationSec = 4;
+      const numSamples = sampleRate * durationSec;
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+
+      const writeString = (offset, str) => {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      };
+
+      // Intestazione RIFF / WAVE
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // Mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeString(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+
+      // Accordo ambient sintetizzato (Cmaj9 morbido con fade-in/fade-out)
+      const freqs = [261.63, 329.63, 392.00, 493.88, 587.33];
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        const envelope = Math.min(1, t * 4) * Math.max(0, 1 - (t / durationSec));
+        let sample = 0;
+        for (let f = 0; f < freqs.length; f++) {
+          sample += Math.sin(2 * Math.PI * freqs[f] * t) / freqs.length;
+        }
+        const intSample = Math.max(-1, Math.min(1, sample * envelope * 0.45)) * 0x7FFF;
+        view.setInt16(44 + i * 2, intSample, true);
+      }
+
+      const blob = new Blob([view], { type: 'audio/wav' });
+      const blobUrl = URL.createObjectURL(blob);
+      const safeName = (meta.title || 'audio_demo')
+        .replace(/[^a-zA-Z0-9\u00C0-\u017F _-]/g, '')
+        .trim()
+        .slice(0, 48) || 'traccia_demo';
+
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${safeName}_DEMO.${meta.format === 'wav' ? 'wav' : meta.format + '.wav'}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+
+      showToast('File audio demo scaricato sul dispositivo.', 'success');
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
